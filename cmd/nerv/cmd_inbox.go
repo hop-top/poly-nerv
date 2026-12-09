@@ -131,6 +131,15 @@ func runInboxShow(_ *cobra.Command, args []string) error {
 	if err != nil {
 		return fmt.Errorf("encode entry: %w", err)
 	}
+	if f := activeFormat(); f != output.Table {
+		// Round-trip through the generic JSON shape so yaml carries
+		// the same field names and raw content parts as json.
+		var generic any
+		if err := json.Unmarshal(doc, &generic); err != nil {
+			return fmt.Errorf("decode entry: %w", err)
+		}
+		return output.Render(os.Stdout, f, generic)
+	}
 	_, err = fmt.Fprintln(os.Stdout, string(doc))
 	return err
 }

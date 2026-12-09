@@ -151,10 +151,10 @@ func TestRunLint_Output(t *testing.T) {
 		t.Errorf("clean: err=%v out=%q", err, out)
 	}
 
-	// JSON clean run prints nothing, still succeeds.
+	// JSON clean run prints an empty list, still succeeds.
 	setFormat(t, "json")
 	out = captureStdout(t, func() { err = runLint(lintCmd(), []string{clean}) })
-	if err != nil || out != "" {
+	if err != nil || strings.TrimSpace(out) != "[]" {
 		t.Errorf("json clean: err=%v out=%q", err, out)
 	}
 

@@ -220,8 +220,7 @@ func runDisableHooks(cmd *cobra.Command, names []string, noConfirm, doDisable bo
 	if err != nil {
 		return err
 	}
-	reportNameChange(verb, "hooks", changed, unknown)
-	return nil
+	return reportNameChange(verb, "hooks", changed, unknown)
 }
 
 func runDisableEvents(cmd *cobra.Command, names []string, noConfirm, doDisable bool) error {
@@ -267,8 +266,7 @@ func runDisableEvents(cmd *cobra.Command, names []string, noConfirm, doDisable b
 	if err != nil {
 		return err
 	}
-	reportNameChange(verb, "events", diff, nil)
-	return nil
+	return reportNameChange(verb, "events", diff, nil)
 }
 
 func runDisableBindings(cmd *cobra.Command, args []string, noConfirm, doDisable bool) error {
@@ -305,30 +303,38 @@ func runDisableBindings(cmd *cobra.Command, args []string, noConfirm, doDisable 
 	if err != nil {
 		return err
 	}
-	reportBindingChange(verb, diff)
-	return nil
+	return reportBindingChange(verb, diff)
 }
 
-// reportNameChange prints a human-readable summary for hooks/events.
-// unknown is only meaningful for hooks (events have no membership check).
-func reportNameChange(verb, unit string, changed, unknown []string) {
+// reportNameChange reports a hooks/events toggle: prose on table,
+// one result document on json/yaml. unknown is only meaningful for
+// hooks (events have no membership check).
+func reportNameChange(verb, unit string, changed, unknown []string) error {
 	pastTense := verb + "d" // disable→disabled, enable→enabled
-	if len(changed) == 0 && len(unknown) == 0 {
-		fmt.Printf("no %s changed (already %s)\n", unit, pastTense)
-		return
-	}
-	if len(changed) > 0 {
-		fmt.Printf("%s %d %s:\n", pastTense, len(changed), unit)
-		for _, n := range changed {
-			fmt.Println("  -", n)
+	var b strings.Builder
+	switch {
+	case len(changed) == 0 && len(unknown) == 0:
+		fmt.Fprintf(&b, "no %s changed (already %s)\n", unit, pastTense)
+	default:
+		if len(changed) > 0 {
+			fmt.Fprintf(&b, "%s %d %s:\n", pastTense, len(changed), unit)
+			for _, n := range changed {
+				fmt.Fprintln(&b, "  -", n)
+			}
+		}
+		if len(unknown) > 0 {
+			fmt.Fprintf(&b, "unknown (no matching entry): %d\n", len(unknown))
+			for _, n := range unknown {
+				fmt.Fprintln(&b, "  -", n)
+			}
 		}
 	}
-	if len(unknown) > 0 {
-		fmt.Printf("unknown (no matching entry): %d\n", len(unknown))
-		for _, n := range unknown {
-			fmt.Println("  -", n)
-		}
-	}
+	return emitResult(b.String(), nameChangeResult{
+		Action:  pastTense,
+		Unit:    unit,
+		Changed: nonNil(changed),
+		Unknown: unknown,
+	})
 }
 
 // toggleVerb maps the doDisable bool to the verb string shared by
@@ -493,14 +499,22 @@ func renderBindingsTogglePlan(cmd *cobra.Command, proj *disable.Project, pairs [
 	return renderPlan(cmd, map[string]any{"bindings": format(pairs)}, effects, warnings...)
 }
 
-func reportBindingChange(verb string, diff []disable.Binding) {
+func reportBindingChange(verb string, diff []disable.Binding) error {
 	pastTense := verb + "d"
+	var b strings.Builder
+	changed := make([]string, 0, len(diff))
 	if len(diff) == 0 {
-		fmt.Printf("no bindings changed (already %s)\n", pastTense)
-		return
+		fmt.Fprintf(&b, "no bindings changed (already %s)\n", pastTense)
+	} else {
+		fmt.Fprintf(&b, "%s %d binding(s):\n", pastTense, len(diff))
+		for _, bd := range diff {
+			fmt.Fprintf(&b, "  - %s:%s\n", bd.Hook, bd.Event)
+			changed = append(changed, bd.Hook+":"+bd.Event)
+		}
 	}
-	fmt.Printf("%s %d binding(s):\n", pastTense, len(diff))
-	for _, b := range diff {
-		fmt.Printf("  - %s:%s\n", b.Hook, b.Event)
-	}
+	return emitResult(b.String(), bindingChangeResult{
+		Action:  pastTense,
+		Unit:    "bindings",
+		Changed: changed,
+	})
 }

@@ -8,6 +8,7 @@ import (
 
 	"github.com/spf13/cobra"
 	"hop.top/kit/go/console/cli"
+	"hop.top/kit/go/console/output"
 	"hop.top/kit/go/core/xdg"
 
 	"hop.top/nerv/adapters"
@@ -70,7 +71,11 @@ func runInstall(args []string) error {
 				name, adapters.SupportedCLIs(),
 			)
 		}
-		return installOne(inst, name, adapter)
+		if err := installOne(inst, name, adapter); err != nil {
+			return err
+		}
+		return emitResult(name+": adapter installed\n",
+			installAddResult{Installed: []string{name}})
 	}
 
 	// No arg: install for every detected CLI.
@@ -80,7 +85,8 @@ func runInstall(args []string) error {
 	}
 	sort.Strings(names)
 
-	var installed, skipped int
+	installed := []string{}
+	var skipped int
 	for _, name := range names {
 		adapter := reg[name]
 		dr, err := adapter.Detect()
@@ -94,18 +100,19 @@ func runInstall(args []string) error {
 		if err := installOne(inst, name, adapter); err != nil {
 			return err
 		}
-		installed++
+		installed = append(installed, name)
+		if activeFormat() == output.Table {
+			_, _ = fmt.Fprintf(os.Stdout, "%s: adapter installed\n", name)
+		}
 	}
 
-	_, _ = fmt.Fprintf(os.Stdout,
+	return emitResult(fmt.Sprintf(
 		"installed %d adapter(s), skipped %d undetected CLI(s)\n",
-		installed, skipped,
-	)
-	return nil
+		len(installed), skipped,
+	), installAddResult{Installed: installed, Skipped: skipped})
 }
 
-// installOne runs the transactional install for a single adapter and
-// reports the outcome.
+// installOne runs the transactional install for a single adapter.
 func installOne(
 	inst *adapters.Installer,
 	name string,
@@ -114,7 +121,6 @@ func installOne(
 	if err := inst.Install(adapter, false); err != nil {
 		return fmt.Errorf("install %q: %w", name, err)
 	}
-	_, _ = fmt.Fprintf(os.Stdout, "%s: adapter installed\n", name)
 	return nil
 }
 

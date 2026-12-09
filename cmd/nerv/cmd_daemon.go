@@ -184,8 +184,8 @@ is already running, returns an error rather than spawning a duplicate.`,
 			// not exist yet; `nerv daemon status` reports its state.
 			time.Sleep(200 * time.Millisecond)
 
-			fmt.Printf("daemon started (pid: %d)\n", pid)
-			return nil
+			return emitResult(fmt.Sprintf("daemon started (pid: %d)\n", pid),
+				daemonResult{Action: "start", State: "running", PID: pid})
 		},
 	}
 }
@@ -223,8 +223,8 @@ SIGHUP reload cannot pick up.`,
 			if err := proc.Signal(syscall.SIGTERM); err != nil {
 				// Process may already be dead.
 				cleanup(pidfile, sock)
-				fmt.Println("daemon stopped")
-				return nil
+				return emitResult("daemon stopped\n",
+					daemonResult{Action: "stop", State: "stopped", PID: pid})
 			}
 
 			// Wait up to 5s for graceful exit.
@@ -232,8 +232,8 @@ SIGHUP reload cannot pick up.`,
 			for time.Now().Before(deadline) {
 				if !processAlive(pid) {
 					cleanup(pidfile, sock)
-					fmt.Println("daemon stopped")
-					return nil
+					return emitResult("daemon stopped\n",
+						daemonResult{Action: "stop", State: "stopped", PID: pid})
 				}
 				time.Sleep(100 * time.Millisecond)
 			}
@@ -242,8 +242,8 @@ SIGHUP reload cannot pick up.`,
 			_ = proc.Signal(syscall.SIGKILL)
 			time.Sleep(100 * time.Millisecond)
 			cleanup(pidfile, sock)
-			fmt.Println("daemon stopped (forced)")
-			return nil
+			return emitResult("daemon stopped (forced)\n",
+				daemonResult{Action: "stop", State: "stopped (forced)", PID: pid})
 		},
 	}
 }
@@ -325,8 +325,8 @@ running; pair with daemon status to check before issuing reload.`,
 				return fmt.Errorf("sending SIGHUP: %w", err)
 			}
 
-			fmt.Printf("reload signal sent (pid: %d)\n", pid)
-			return nil
+			return emitResult(fmt.Sprintf("reload signal sent (pid: %d)\n", pid),
+				daemonResult{Action: "reload", State: "running", PID: pid})
 		},
 	}
 }

@@ -66,7 +66,7 @@ func runLint(cmd *cobra.Command, args []string) error {
 		paths = []string{args[0]}
 	}
 
-	var issues []lintIssue
+	issues := []lintIssue{}
 
 	for _, p := range paths {
 		fileIssues := lintFile(p)
@@ -81,8 +81,9 @@ func runLint(cmd *cobra.Command, args []string) error {
 	if len(issues) == 0 {
 		if format == output.Table {
 			_, _ = fmt.Fprintln(os.Stdout, "No issues found.")
+			return nil
 		}
-		return nil
+		return output.Render(os.Stdout, format, issues)
 	}
 
 	if err := output.Render(os.Stdout, format, issues); err != nil {
