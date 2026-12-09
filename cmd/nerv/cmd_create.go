@@ -8,6 +8,7 @@ import (
 
 	"github.com/spf13/cobra"
 	"hop.top/kit/go/console/cli"
+	"hop.top/kit/go/console/output"
 
 	"hop.top/nerv/internal/events"
 	"hop.top/nerv/internal/hookpkg"
@@ -96,22 +97,37 @@ func runCreate(cmd *cobra.Command, intent, lang, provider string,
 		return fmt.Errorf("create: %w", err)
 	}
 
+	// The audit preview of the generated script is prose; under
+	// json/yaml it goes to stderr so stdout carries only the result.
+	auditOut := cmd.OutOrStdout()
+	if activeFormat() != output.Table {
+		auditOut = cmd.ErrOrStderr()
+	}
+
 	report, err := create.Run(cmd.Context(), gen, create.RunOptions{
 		Intent:         intent,
 		Lang:           lang,
 		Events:         events,
 		NameOverride:   nameOverride,
 		AllowUntrusted: allowUntrusted,
-		Stdout:         cmd.OutOrStdout(),
+		Stdout:         auditOut,
 	})
 	if err != nil {
 		return err
 	}
 
-	_, _ = fmt.Fprintf(cmd.OutOrStdout(),
+	if err := emitResult(fmt.Sprintf(
 		"hook %q created\n  events:  %v\n  script:  %s\n  yaml:    %s\n",
 		report.Name, report.Events, report.ScriptPath, report.HooksYAML,
-	)
+	), createResult{
+		Hook:   report.Name,
+		Action: "created",
+		Events: nonNil(report.Events),
+		Script: report.ScriptPath,
+		YAML:   report.HooksYAML,
+	}); err != nil {
+		return err
+	}
 
 	// Optional best-effort lint warning — does not fail the verb.
 	if _, err := os.Stat(report.HooksYAML); err == nil {

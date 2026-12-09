@@ -144,8 +144,9 @@ func runReplay(cmd *cobra.Command, args []string) error {
 	if len(rows) == 0 {
 		if format == output.Table {
 			_, _ = fmt.Fprintln(os.Stdout, "No events to replay.")
+			return nil
 		}
-		return nil
+		return output.Render(os.Stdout, format, []replayRow{})
 	}
 
 	return output.Render(os.Stdout, format, rows)
