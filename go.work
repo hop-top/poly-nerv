@@ -1,4 +1,4 @@
-go 1.27.3
+go 1.27.4
 
 // Local workspace stitching hop.top/nerv with hop.top/nerv/sdk/go.
 // Build/test resolve cross-module imports via this file; go.work is
