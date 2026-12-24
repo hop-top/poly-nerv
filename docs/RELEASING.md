@@ -119,7 +119,7 @@ dry-run locally to confirm the manifest seed + component plumbing
 behaves:
 
 ```bash
-npx --yes release-please@latest manifest-pr \
+pnpm dlx release-please@latest manifest-pr \
   --token "$GITHUB_TOKEN" \
   --repo-url https://github.com/hop-top/poly-nerv \
   --config-file .github/release-please-config.json \
