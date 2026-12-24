@@ -42,3 +42,7 @@ path = "examples/list_events.rs"
 [[example]]
 name = "parity_client"
 path = "examples/parity_client.rs"
+
+# Backtraces keep file and line. For a debugger: CARGO_PROFILE_DEV_DEBUG=full
+[profile.dev]
+debug = "line-tables-only"
